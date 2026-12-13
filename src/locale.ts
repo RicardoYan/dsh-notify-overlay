@@ -15,7 +15,7 @@ const LOCALE_ROW = '@deepseek-ai/dsh-client-locale'
 /** Either language's rendered text, or a thunk so nested text stays lazy. */
 export type TextValue = string | (() => string)
 
-/** Every UI language DSH 0.2.2 offers. */
+/** UI languages translated by this plugin. */
 export const LOCALES = ['de', 'en', 'es', 'fr', 'ja', 'pt', 'ru', 'zh'] as const
 
 export type LocaleTag = (typeof LOCALES)[number]
@@ -26,7 +26,7 @@ export type ExtraLocales = Partial<Record<'de' | 'es' | 'fr' | 'ja' | 'pt' | 'ru
 /** The row shape read from the loader tree; only these fields are consulted. */
 interface LoaderEntry {
   options?: { name?: string; config?: { preference?: unknown } }
-  fiber?: { config?: { preference?: unknown } } | null
+  fiber?: { effectiveConfig?: { preference?: unknown } } | null
 }
 
 export interface LoaderLike {
@@ -71,14 +71,14 @@ export function preferenceFromLoader(loader: LoaderLike | undefined): string | u
   if (entries === undefined) return undefined
   for (const entry of entries) {
     if (entry?.options?.name !== LOCALE_ROW) continue
-    const live = entry.fiber?.config?.preference
+    // In 0.3, the resolved config retains the volatile reference. A live
+    // undefined preference means automatic language, not the last raw value.
+    const stored = (entry.fiber?.effectiveConfig ?? entry.options.config)?.preference
     const value =
-      live !== null && typeof live === 'object' && typeof (live as { get?: unknown }).get === 'function'
-        ? (live as { get: () => unknown }).get()
-        : live
+      stored !== null && typeof stored === 'object' && typeof (stored as { get?: unknown }).get === 'function'
+        ? (stored as { get: () => unknown }).get()
+        : stored
     if (typeof value === 'string' && value !== '') return value
-    const raw = entry.options?.config?.preference
-    if (typeof raw === 'string' && raw !== '') return raw
   }
   return undefined
 }

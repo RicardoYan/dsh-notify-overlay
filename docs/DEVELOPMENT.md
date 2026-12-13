@@ -51,7 +51,7 @@
 | `error` | 执行出错 | ✔ 进列表、计小球 | 开 |
 | `turnDone` | 轮次完成 | ✘ 弹卡片后丢弃 | 开 |
 | `subagent` | 子代理完成 | ✘ 弹卡片后丢弃 | **关** |
-| `sessionDone` | 会话被删除 | ✘ 弹卡片后丢弃 | **关** |
+| `sessionDone` | 会话从宿主内存释放，不表示日志被删除 | ✘ 弹卡片后丢弃 | **关** |
 
 持久提醒在以下情况自动撤下：
 
@@ -86,7 +86,7 @@
 
 标题不在 `session.header` 里，而是会话日志中的 `session/title` 事件（取最后一条）。三种来源：用户改名（`source.kind === 'user'`）、模型生成（`provider`）、首条消息截断的兜底（`fallback`）。
 
-`ctx.get('sessionTitle').get(session)` 能拿到最新标题，但它内部是 `snapshotEvents()` 复制整个日志再 `findLast`——**开销跟日志长度成正比**，而且 `snapshotEvents` 已标 `@deprecated`。所以只在两种时候调用：缓存里没有这个会话时（第一次弹提醒、从磁盘恢复的会话），之后靠 `session/event` 里的 `session/title` 事件更新缓存。
+`sessionTitle.get(session)` 读取官方标题投影。插件在尚未缓存会话名时调用它（例如第一次提醒或从磁盘恢复后），之后通过 `session/event` 里的 `session/title` 更新自己的缓存。缓存也能在会话从内存释放后给结束提醒提供标题。
 
 **为什么不能只靠监听**：从磁盘恢复的会话，日志是在 `Session` 构造函数里作为种子直接塞进去的，**不派发 `session/event`**。少了那次 `get()`，重启后所有卡片都会退回 id 前缀。
 
@@ -112,7 +112,7 @@ npm run preflight    # 发布前检查：dsh.client 契约、exports、locale、
 ### 测试
 
 ```bash
-export DSH_PACKAGES=<DSH 安装目录>/resources/app.asar.extracted/dsh/node_modules
+export DSH_PACKAGES=<DSH 0.3.0-rc.1 解包副本>/dsh/node_modules
 npm test               # 十个套件，随时可跑
 npm run test:toast     # Windows 真机：toast 是否真的进了系统通知库
 npm run test:visual    # 需要真机窗口：会弹浮窗、读日志
@@ -120,7 +120,7 @@ npm run test:visual    # 需要真机窗口：会弹浮窗、读日志
 
 `npm test` 覆盖：cordis 契约、配置默认值、面板字段一致性、热更新、过滤器决策、系统通知拼串、会话标题跟随。它不会拉起浮窗进程、不会弹系统通知、也不写生产日志——`overlay: false` 装载 + `DSH_NOTIFY_OVERLAY_TRACE` 重定向到临时文件。
 
-**`DSH_PACKAGES` 是 `test/title.mjs` 要的**（其余九个不用）：它要跑在官方真实的 `SessionStore` + `SessionProjectionRegistry` + `SessionTitleService` 上，而且必须和宿主用**同一份 cordis**，否则 `Service` / `Context` 会分裂成两个世界、事件根本到不了对方。没设会打印提示并以退出码 2 结束。
+**`DSH_PACKAGES` 是 `test/title.mjs` 要的**（其余九个不用）：它要跑在官方真实的 Session 数据服务、`SessionStore`、`SessionProjectionRegistry`、`SessionTitleService` 和语言配置上，而且必须和宿主用**同一份 cordis**，否则 `Service` / `Context` 会分裂成两个世界、事件根本到不了对方。没设会打印提示并以退出码 2 结束。
 
 `test/title.mjs` 把 `child_process.spawn` 换成假的来截下发往浮窗的 JSON，所以不会起浮窗进程。它断言的是 `sessionLabel`，覆盖三种场景：改名后下一条提醒、会话移出内存后的「会话结束」卡片、用种子日志恢复的会话首次提醒；中英各跑一遍。这个文件扩展名是 `.mjs`，`import` 前换 `spawn` 还要配 `syncBuiltinESMExports` 才生效。
 

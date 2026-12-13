@@ -667,8 +667,7 @@ window.__ModuleLoader__?.load({
  * is a classic script: it has no module graph of its own, and the renderer's
  * loader hands each `require` call a module the page already holds.
  * @param ctx - the browser plugin context.
- * @param require - the loader's module resolver; the panel's primitives come
- *   through it because this bundle is a classic script with no module graph.
+ * @param require - the loader's module resolver for the shared React instance.
  */
 function registerSettings(
   ctx: Context & Record<string, any>,
@@ -720,6 +719,12 @@ const PANEL_CSS = `
 .nsh-rowTitle{font-size:14px;line-height:20px;color:var(--dsw-alias-label-primary)}
 .nsh-rowDesc{margin:0;color:var(--dsw-alias-label-tertiary);font-size:12.5px;line-height:18px}
 .nsh-field{flex:none;display:flex;align-items:center;gap:8px}
+.nsh-switch{box-sizing:border-box;flex:none;display:flex;align-items:center;width:36px;height:20px;padding:2px;border:0;border-radius:999px;corner-shape:round;background:var(--dsw-alias-border-l3);cursor:pointer}
+.nsh-switch[aria-checked="true"]{background:var(--dsw-alias-brand-primary)}
+.nsh-switch:focus-visible{outline:var(--dsw-focus-ring-width) solid var(--dsw-focus-ring-color,var(--dsw-alias-state-business-primary));outline-offset:2px}
+.nsh-switch:disabled{cursor:default;opacity:.5}
+.nsh-switchThumb{width:16px;height:16px;border-radius:50%;corner-shape:round;background:var(--dsw-alias-switch-thumb);transition:transform 120ms ease}
+.nsh-switch[aria-checked="true"] .nsh-switchThumb{background:var(--dsw-alias-label-primary-foreground);transform:translateX(16px)}
 .nsh-number{appearance:none;width:88px;height:28px;box-sizing:border-box;border:1px solid var(--dsw-alias-border-l2);border-radius:8px;background:var(--dsw-alias-bg-layer-3);color:var(--dsw-alias-label-primary);font:inherit;font-size:13px;font-variant-numeric:tabular-nums;padding:0 8px}
 .nsh-number:focus-visible{outline:2px solid var(--dsw-alias-brand-primary);outline-offset:1px}
 .nsh-number[aria-invalid="true"]{border-color:var(--dsw-alias-state-error-primary)}
@@ -867,8 +872,6 @@ function createPanel(
   require: (id: string) => unknown,
   child: Context & Record<string, any>,
 ): Record<string, unknown> {
-  const primitives = require('@deepseek-ai/dsh-client-ui-primitives') as any
-
   // The live snapshot is the panel's single source of truth; a write goes to the
   // Host and comes back through this subscription, so no local mirror can drift.
   const read = (): Record<string, unknown> => {
@@ -969,7 +972,6 @@ function createPanel(
       }
       return true
     },
-    primitives,
     react: require('react'),
   }
 }
@@ -1003,16 +1005,20 @@ function Row(props: Record<string, any>): unknown {
 function SwitchRow(props: Record<string, any>): unknown {
   const h = props.react.createElement
   const spec = props.spec as FieldSpec
+  const checked = props.value === true
   return h(Row, {
     react: props.react,
     title: props.t(spec.labelKey),
     desc: props.t(spec.hintKey),
-    control: h(props.primitives.Switch, {
-      checked: props.value === true,
+    control: h('button', {
+      className: 'nsh-switch',
+      type: 'button',
+      role: 'switch',
+      'aria-checked': checked,
+      'aria-label': props.t(spec.labelKey),
       disabled: props.writable === false,
-      label: props.t(spec.labelKey),
-      onChange: (next: boolean) => props.write(spec, next),
-    }),
+      onClick: () => props.write(spec, !checked),
+    }, h('span', { className: 'nsh-switchThumb', 'aria-hidden': true })),
   })
 }
 
@@ -1174,9 +1180,7 @@ function ClockRow(props: Record<string, any>): unknown {
 /**
  * The panel body.
  *
- * Uses the React and primitives instances it was handed rather than importing
- * them: client bundles share the page's single React, and a second copy would
- * break hooks.
+ * Uses the page's shared React instance; bundling a second copy would break hooks.
  * @param props - the object `createPanel` returned.
  */
 function SettingsPanel(props: Record<string, any>): unknown {
@@ -1189,7 +1193,6 @@ function SettingsPanel(props: Record<string, any>): unknown {
 
   const shared = {
     react: props.react,
-    primitives: props.primitives,
     t: props.t,
     write: props.write,
     writable: state.writable,

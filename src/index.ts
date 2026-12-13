@@ -477,10 +477,10 @@ export function apply(ctx: Context & Record<string, any>, config: any): void {
    * silently always missed and fell through to the id prefix, which is why cards
    * read "session-" (the first eight characters of every session id).
    *
-   * `sessionTitle.get()` scans the whole log, so it is only the first read for a
-   * conversation; later titles arrive through the `session/title` listener. That
-   * first read is still needed: a conversation restored from disk gets its log
-   * as a seed, which dispatches no `session/event`.
+   * `sessionTitle.get()` reads the official title projection when this cache is
+   * empty; later titles arrive through the `session/title` listener. A restored
+   * conversation's seed history dispatches no `session/event`, so listening alone
+   * would miss titles it already had before restore.
    */
   function labelOf(sessionId: string): string {
     const cached = labels.get(sessionId)
@@ -954,12 +954,13 @@ export function apply(ctx: Context & Record<string, any>, config: any): void {
         ? error.message
         : typeof error === 'string'
           ? error
-          : (error?.message ?? '未知错误')
+          : error?.message
+      const body = text == null ? L('未知错误', 'Unknown error', X.unknownError) : L(flatten(String(text)), flatten(String(text)))
       notify({
         sessionId: root,
         kind: 'error',
         title: subagent ? L('子代理出错', 'Subagent failed', X.subagentFailedTitle) : L('执行出错', 'Run failed', X.runFailedTitle),
-        body: L(flatten(String(text)), flatten(String(text))),
+        body,
       })
     } catch {
       // Error observation must never throw into the agent loop.

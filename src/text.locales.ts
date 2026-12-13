@@ -1,4 +1,4 @@
-// notify-overlay 的 6 语言译文（14 条真文案）。
+// notify-overlay 的六种补充语言译文。
 // 与 project-config 同样的约定：函数型条目保持同参数、同顺序。
 import type { ExtraLocales } from './locale.js'
 
@@ -81,6 +81,14 @@ export const X = {
     ja: '実行に失敗',
     pt: 'A execução falhou',
     ru: 'Ошибка выполнения',
+  },
+  unknownError: {
+    de: 'Unbekannter Fehler',
+    es: 'Error desconocido',
+    fr: 'Erreur inconnue',
+    ja: '不明なエラー',
+    pt: 'Erro desconhecido',
+    ru: 'Неизвестная ошибка',
   },
   sessionClosedTitle: {
     de: 'Sitzung beendet',

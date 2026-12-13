@@ -59,9 +59,8 @@ const native = readFileSync(join(root, 'src', 'native', 'OverlayWindow.cs'), 'ut
 // ── 4. 交互设计：即改即存，不用暂存模型 ────────────────────────────
 {
   check('直接调 scope.set 写入', /scope\.set\(spec\.field,\s*value\)/.test(client))
-  // 只断言代码里没用到；注释里拿它做对比说明是允许的。
-  check('不再构造 SettingsFormModel', !/new\s+primitives\.SettingsFormModel/.test(client))
-  check('用官方 Switch 组件', /primitives\.Switch/.test(client))
+  check('开关公布状态并写入反值', /role: 'switch',[\s\S]*?'aria-checked': checked,[\s\S]*?onClick: \(\) => props\.write\(spec, !checked\)/.test(client))
+  check('不运行时引用 DSH 客户端包', !/require\(['"]@deepseek-ai\//.test(client))
   check('带分组', /const GROUPS/.test(client))
   check('行式布局类名', /nsh-row/.test(client))
   check('注入样式表', /injectStyles/.test(client))
@@ -69,6 +68,7 @@ const native = readFileSync(join(root, 'src', 'native', 'OverlayWindow.cs'), 'ut
   const css = client.split('const PANEL_CSS')[1]?.split('`')[1] ?? ''
   check('样式表非空', css.length > 100, `${css.length} 字符`)
   check('只用主题变量（无裸 hex）', !/#[0-9a-fA-F]{3,8}\b/.test(css))
+  check('开关保留键盘焦点', /\.nsh-switch:focus-visible\{outline:/.test(css))
   check('分隔线 0.5px（对齐官方）', /0\.5px solid var\(--dsw-alias-border/.test(css))
 }
 
