@@ -112,7 +112,7 @@ npm run preflight    # 发布前检查：dsh.client 契约、exports、locale、
 ### 测试
 
 ```bash
-export DSH_PACKAGES=<DSH 0.3.0-rc.1 解包副本>/dsh/node_modules
+export DSH_PACKAGES=<DSH 0.3.0-rc.2 解包副本>/dsh/node_modules
 npm test               # 十个套件，随时可跑
 npm run test:toast     # Windows 真机：toast 是否真的进了系统通知库
 npm run test:visual    # 需要真机窗口：会弹浮窗、读日志
