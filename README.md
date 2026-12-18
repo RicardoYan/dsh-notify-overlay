@@ -10,10 +10,10 @@ DeepSeek Harness 的置顶通知浮窗。
 
 ## 安装
 
-适用于 DSH `>=0.3.0-rc.3 <0.4.0-0`；在 `0.3.0-rc.3` 上验证。
+适用于 DSH `>=0.3.0-rc.4 <0.4.0-0`；在 `0.3.0-rc.4` 上验证。
 
 ```
-dsh plugin --profile desktop add github:RicardoYan/dsh-notify-overlay#v0.2.6
+dsh plugin --profile desktop add github:RicardoYan/dsh-notify-overlay#v0.2.7
 ```
 
 装完重启 DSH。卸载把 `add` 换成 `remove`。
