@@ -112,13 +112,15 @@ npm run preflight    # 发布前检查：dsh.client 契约、exports、locale、
 ### 测试
 
 ```bash
-export DSH_PACKAGES=<DSH 0.3.0-rc.5 解包副本>/dsh/node_modules
-npm test               # 十个套件，随时可跑
+export DSH_PACKAGES=<DSH 0.4.0-rc.1 解包副本>/dsh/node_modules
+npm test               # Windows：十个套件，不弹窗
 npm run test:toast     # Windows 真机：toast 是否真的进了系统通知库
 npm run test:visual    # 需要真机窗口：会弹浮窗、读日志
 ```
 
-`npm test` 覆盖：cordis 契约、配置默认值、面板字段一致性、热更新、过滤器决策、系统通知拼串、会话标题跟随。它不会拉起浮窗进程、不会弹系统通知、也不写生产日志——`overlay: false` 装载 + `DSH_NOTIFY_OVERLAY_TRACE` 重定向到临时文件。
+`npm test` 覆盖：Cordis 契约、配置默认值、面板字段一致性、热更新、过滤器决策、系统通知命令、会话标题跟随。默认测试在 `child_process.spawn` 边界截获系统通知和浮窗启动，Host trace 写入临时文件。`test:visual` 中的 `spawn-policy.mjs` 才启动真实浮窗验证按需拉起；`test:toast` 才验证系统投递。
+
+0.4.0-rc.1 的全套测试在 Windows 运行。标题用例断言 Windows 浮窗协议的 JSON 消息；macOS 与 Linux 仅模拟验证了系统通知命令的选择，未验证真机显示。
 
 **`DSH_PACKAGES` 是 `test/title.mjs` 要的**（其余九个不用）：它要跑在官方真实的 Session 数据服务、`SessionStore`、`SessionProjectionRegistry`、`SessionTitleService` 和语言配置上，而且必须和宿主用**同一份 cordis**，否则 `Service` / `Context` 会分裂成两个世界、事件根本到不了对方。没设会打印提示并以退出码 2 结束。
 

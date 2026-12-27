@@ -8,7 +8,7 @@
 // 所以这里直接**导入真实函数**断言输出，不再用正则去匹配源码字符串——
 // 那种写法只能证明「两句话挨得近」，改一行周边代码就会误报。
 // 真正投递到系统那一步由 test/toast-win.mjs 做（需要真机）。
-import { spawnSync } from 'node:child_process'
+import { captureSpawns } from './capture-spawns.mjs'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -16,7 +16,8 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 const here = dirname(fileURLToPath(import.meta.url))
 const root = join(here, '..')
 
-const { psLiteral, windowsScript, asLiteral } =
+const calls = captureSpawns()
+const { psLiteral, windowsScript, asLiteral, showSystemNotice } =
   await import(pathToFileURL(join(root, 'lib', 'system-notify.js')).href)
 
 let failures = 0
@@ -129,18 +130,27 @@ check(
 )
 check('build 会清理旧的 system-notify.js', /'system-notify\.js'/.test(buildSource), true)
 
-// ── 7. 真实调用不炸（端到端冒烟） ─────────────────────────────
-// 只看「调用后进程能正常结束、没有未捕获异常」。真机投递见 test/toast-win.mjs。
+// ── 7. 真实通知函数，截获发给系统的命令 ────────────────────────
 {
-  const smoke = spawnSync(process.execPath, ['-e', `
-    import(${JSON.stringify(pathToFileURL(join(root, 'lib', 'system-notify.js')).href)}).then(({ showSystemNotice }) => {
-      let err = null
-      showSystemNotice({ title: "a'b\\"c$d", body: 'line1\\nline2', context: '会话' }, (m) => { err = m })
-      setTimeout(() => console.log(JSON.stringify({ err })), 200)
-    })
-  `], { encoding: 'utf8', timeout: 20_000 })
-  check('真实调用后进程正常退出', smoke.status, 0)
-  check('真实调用没有未捕获异常', /Uncaught|SyntaxError|ParserError/.test(String(smoke.stderr ?? '')), false)
+  const notice = { title: `a'b"c$d`, body: 'line1\nline2', context: '会话' }
+  const errors = []
+  showSystemNotice(notice, m => errors.push(m))
+  check('只派发一次', calls.length, 1)
+  const [{ command, args, proc }] = calls
+  if (process.platform === 'win32') {
+    check('Windows toast 命令', command, 'powershell.exe')
+    check('传入编码后的完整 toast 脚本', Buffer.from(args.at(-1), 'base64').toString('utf16le'), windowsScript(notice))
+  } else if (process.platform === 'darwin') {
+    check('macOS 通知命令', command, 'osascript')
+    check('传入 AppleScript', args, ['-e', `display notification ${asLiteral(notice.body)} with title ${asLiteral(notice.title)} subtitle ${asLiteral(notice.context)}`])
+  } else {
+    check('Linux 通知命令', command, 'notify-send')
+    check('标题和正文分别作为参数', args, ['--app-name', 'com.deepseek.dsh', notice.title, notice.body])
+  }
+  proc.emit('exit', 0, null)
+  check('正常退出无错误', errors.length, 0)
+  proc.emit('error', new Error('unavailable'))
+  checkContains('启动失败会报告原因', errors.at(-1), 'unavailable')
 }
 
 console.log(failures === 0 ? '\n全部通过' : `\n${failures} 项失败`)

@@ -2,8 +2,8 @@
 //
 //   node test/e2e.mjs
 //
-// 只覆盖 host 侧的事件 → 通知逻辑。插件用 `overlay: false` 装载，所以既不会
-// 拉起浮窗进程，也不会弹出系统通知；同时把 trace 日志重定向到临时文件，
+// 只覆盖 host 侧的事件 → 通知逻辑。用 `overlay: false` 验系统通知分支，在
+// spawn 边界捕获命令，不启动真实子进程；同时把 trace 日志重定向到临时文件，
 // 免得污染安装现场正在排查用的那份日志。
 //
 // 关键场景：模拟 `dsh-api-remotes` 的转发器先注册、并且回答后不调用 next()。
@@ -12,12 +12,14 @@ import { Context } from '@deepseek-ai/cordis'
 import { tmpdir } from 'node:os'
 import { pathToFileURL } from 'node:url'
 import { join } from 'node:path'
+import { captureSpawns } from './capture-spawns.mjs'
 
 // 必须在加载插件之前设置：apply() 读一次就固定下来。
 process.env.DSH_NOTIFY_OVERLAY_TRACE = join(tmpdir(), 'dsh-notify-overlay-test-e2e.log')
 
 const root = process.cwd()
 const pluginUrl = pathToFileURL(join(root, 'lib', 'index.js')).href
+const calls = captureSpawns()
 const mod = await import(pluginUrl)
 
 let failures = 0
@@ -57,16 +59,16 @@ const handlers = {}
   ctx.provide('connection', { fetch: { register: () => () => {} } })
 
   const seen = []
+  const answer = { answers: [] }
 
   // 先注册：模拟 dsh-api-remotes 的转发器（回答后直接返回）
   ctx.on('user-questions/request', async () => {
-    seen.push('forwarder')
-    return { answers: [] }
+    seen.push(`forwarder after ${calls.length} notification`)
+    return answer
   })
 
   // overlay: false —— 同上，别在测试里拉浮窗、别写生产日志。
-  ctx.plugin(mod, { overlay: false })
-  await new Promise((resolve) => setTimeout(resolve, 60))
+  await ctx.plugin(mod, { overlay: false }).await()
 
   const result = await ctx.waterfall(
     'user-questions/request',
@@ -74,8 +76,11 @@ const handlers = {}
     async () => { seen.push('default'); return { answers: [] } },
   )
 
-  check('A 我们的观察者被调用', seen.includes('forwarder') && seen.length >= 1, true)
-  check('A 结果未被篡改', typeof result, 'object')
+  check('A 观察者先发通知、再由转发器回答', seen.join(','), 'forwarder after 1 notification')
+  const command = { win32: 'powershell.exe', darwin: 'osascript' }[process.platform] ?? 'notify-send'
+  check('A 只会调用系统通知命令', calls.map(c => c.command).join(','), command)
+  check('A 原样返回转发器的答案', result, answer)
+  await ctx.fiber.dispose()
 }
 
 // ── 场景 B：插件能正常加载并声明契约 ────────────────────────────────

@@ -6,17 +6,17 @@ DeepSeek Harness 的置顶通知浮窗。
 
 审批、提问、出错、轮次完成时，在屏幕右下角弹一张自绘卡片。会阻塞对话的提醒收进一个可拖动的小球，点开就是待处理列表，点任意一条跳回对应会话并把 DSH 提到前台。
 
-关掉浮窗开关则改用系统通知，macOS / Linux 靠这条路可用。
+在 Windows 上关掉浮窗开关会改用系统通知；macOS / Linux 不启动浮窗。
 
 ## 安装
 
-适用于 DSH `>=0.3.0-rc.5 <0.4.0-0`；在 `0.3.0-rc.5` 上验证。
+`0.2.9` 面向 DSH `>=0.4.0-rc.1 <0.5.0-0`。安装已发布版本：
 
 ```
-dsh plugin --profile desktop add github:RicardoYan/dsh-notify-overlay#v0.2.8
+dsh plugin --profile desktop add "github:RicardoYan/dsh-notify-overlay#v0.2.9"
 ```
 
-装完重启 DSH。卸载把 `add` 换成 `remove`。
+在 DSH `0.3.0-rc.5` 上继续使用已发布的 `v0.2.8`。卸载使用 `dsh plugin --profile desktop remove dsh-notify-overlay`。
 
 ## 配置
 
@@ -35,7 +35,7 @@ dsh plugin --profile desktop add github:RicardoYan/dsh-notify-overlay#v0.2.8
 
 ## 两种投递方式
 
-浮窗是 Windows 独占的（WPF 进程），macOS / Linux 只能用系统通知。开关照字面执行——非 Windows 上把开关打开就什么都不发。
+浮窗需要 Windows 和随包提供的 WPF 程序。根据当前实现，macOS / Linux 无论浮窗开关是否开启，后台提醒都会尝试用系统通知（macOS 使用 `osascript`，Linux 使用 `notify-send`）；DSH 在前台时不发系统通知。
 
 | | 浮窗 | 系统通知 |
 |---|---|---|

@@ -53,8 +53,8 @@ export const Config = z.object({
    * DSH, but DSH answers with `show()` + `focus()`, which cannot raise a
    * background window (Windows notes §10).
    *
-   * Off is the path that works off Windows; it is honoured as written, so on a
-   * platform without the overlay the switch being on means nothing is shown.
+   * When the Windows overlay is unavailable, background reminders use the
+   * system notification path regardless of this setting.
    */
   overlay: z.boolean().default(true).volatile(),
 
@@ -697,9 +697,7 @@ export function apply(ctx: Context & Record<string, any>, config: any): void {
       return
     }
 
-    // Which surface carries this reminder. `overlay` on a platform with no WPF
-    // binary is honoured as written (the user chose that), so it is a silent
-    // dead end rather than a fallback — see the `overlay` config doc.
+    // Only a usable Windows overlay takes precedence over system notifications.
     const useOverlay = c.overlay && overlayAvailable
 
     const sessionId = reminder.sessionId
